@@ -6,7 +6,7 @@ Página editável com tarefas, subtarefas, equipes, prazos e predecessoras.
 
 https://andreibuenopt-ops.github.io/gantt-parada-2027/
 
-Qualquer pessoa com o link vê o Gantt. Para alterar, clique em Entrar e use o login de editor: o que mudar aparece para todo mundo em até 20 segundos.
+Qualquer pessoa com o link vê o Gantt. A aba Sequência mostra todos os serviços em uma lista só, na ordem das áreas (pátio de madeiras até acabamento) e, em cada área, pela hora de início. Para alterar, clique em Entrar e use o login de editor: o que mudar aparece para todo mundo em até 20 segundos.
 
 O banco fica no Supabase. `supabase/preparar_banco.sql` cria a tabela e as regras de acesso, e `banco.js` faz a ligação.
 

@@ -96,6 +96,12 @@ section{min-height:0;overflow:auto}
 #lote select{width:auto;max-width:230px;color:var(--ink)}#lote button{border-color:currentColor}
 .rodape{grid-row:5}
 
+/* aba Sequência */
+.legenda{display:none;gap:4px 16px;flex-wrap:wrap;font-size:14px;margin-left:auto}
+.legenda span::before{content:"";display:inline-block;width:18px;height:10px;margin-right:6px;border-radius:2px;background:var(--mec)}
+.legenda .E::before{background:var(--ele)}.legenda .P::before{background:var(--pro);border:2px solid var(--prob)}.legenda .at::before{background:var(--alarme)}
+.seq .legenda{display:flex}.seq :is([data-a=nova],[data-a=selecionar],[data-a=nivel]){display:none}
+
 /* painel da tarefa */
 #det{overflow:auto;background:var(--painel);padding:14px 16px 40px;display:grid;gap:16px;align-content:start;border-left:1px solid var(--linha);overscroll-behavior:contain}
 .campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -176,7 +182,7 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
     <button id="subir" data-a="subir" class="borda" hidden></button><button id="excel" data-a="excel" class="borda so-pc" hidden>Baixar Excel</button><claude-comment></claude-comment><claude-share></claude-share><button id="entrar" data-a="entrar" class="borda" hidden>Entrar</button></div>
   <div id="resumo" class="num">&nbsp;</div>
   <nav role="tablist" aria-label="Partes do Gantt">
-    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="equipes">Equipes</button>
+    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="seq">Sequência</button><button role="tab" data-aba="equipes">Equipes</button>
     <button role="tab" data-aba="premissas">Turno e prazos</button><button role="tab" data-aba="alteracoes">Alterações</button></nav>
 </header>
 <main id="main">
@@ -188,9 +194,10 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
       <button class="borda" data-a="selecionar" id="bsel" aria-pressed="false">Selecionar</button>
       <button class="borda so-pc" data-a="nivel" id="bniv">Abrir tudo</button>
       <select id="zoom" class="so-pc" aria-label="Escala do tempo"><option value="0">Parada inteira</option><option value="150">Por dia</option><option value="600">Por turno</option><option value="2400">Por hora</option></select>
+      <div class="legenda" aria-label="Cores das barras"><span class="P">Produção</span><span class="M">Mecânica</span><span class="E">Elétrica</span><span class="at">Passa do prazo</span></div>
     </div>
     <div id="filtros" hidden></div>
-    <div class="cab"><div class="cols"><span class="c1">EDT</span><span>Tarefa</span><span>Duração</span><span>Início</span><span class="c5">Fim</span><span class="c6">Equipe</span></div><div class="cabt" id="cabt"></div></div>
+    <div class="cab"><div class="cols"><span class="c1" id="cab1">EDT</span><span>Tarefa</span><span>Duração</span><span>Início</span><span class="c5">Fim</span><span class="c6">Equipe</span></div><div class="cabt" id="cabt"></div></div>
     <div id="rolo" tabindex="-1"><div id="pista"><div id="esq"></div><div id="dir"><div id="tela"><svg id="setas" aria-hidden="true"></svg><div id="barras"></div></div></div></div><p id="vazio" hidden>Nenhuma tarefa com esses filtros.</p></div>
     <div class="rodape"><div id="hs" tabindex="-1"><div></div></div><div id="lote" hidden></div></div>
   </section>
@@ -1443,7 +1450,8 @@ const pl = (n, um, mais) => nf(n) + ' ' + (n === 1 ? um : mais);
 let B = { area: [], lib: [], equipe: [], modelo: [], fora: [], cal: null }, baseT = new Map(), baseE = new Map(), ordemBase = new Map();
 const mud = new Map();                 // caminho -> documento salvo (o que difere da versão 1)
 let T = new Map(), E = new Map(), LIB = [], CAL = null, R = null, sucess = new Map();
-const ui = { aba: 'gantt', abertos: { marcos: 0, patio: 1, 'patio.M': 1 }, busca: '', f: {}, zoom: 0, sel: null, foco: null, marca: null, nova: null, filtros: false, eqAberta: null, topo: 0 };
+const ui = { aba: 'gantt', abertos: { marcos: 0, patio: 1, 'patio.M': 1 }, busca: '', f: {}, zoom: 0, sel: null, foco: null, marca: null, nova: null, filtros: false, eqAberta: null, topo: {} };
+const grade = a => a === 'gantt' || a === 'seq'; // as duas abas que mostram a linha do tempo
 
 function remontar() {
   T = new Map(baseT); E = new Map([...baseE].map(([k, v]) => [k, v]));
@@ -1601,9 +1609,26 @@ function grupos() {
   for (const [, ds] of g) { ai++; let di = 0; for (const d of ['P', 'M', 'E']) if (ds[d].length) { di++; ds[d].sort((x, y) => (ordemBase.get(x.id) ?? x.o ?? 1e15) - (ordemBase.get(y.id) ?? y.o ?? 1e15)); ds[d].forEach((t, i) => edt.set(t.id, ai + '.' + di + '.' + (i + 1))); } }
   return g;
 }
+// Aba Sequência: uma lista só, das áreas na ordem do processo (pátio até acabamento) e, em cada área, pela hora de início.
+const nAbertos = () => Object.entries(ui.abertos).filter(([k, v]) => v && !k.startsWith('q:')).length;
+function linhasSequencia(g) {
+  let n = 0, vistas = 0;
+  for (const a of B.area) {
+    const ds = g.get(a.id), todas = [...ds.P, ...ds.M, ...ds.E].map(t => ({ t, r: R.res.get(t.id) })).sort((x, y) => x.r.s - y.r.s || x.r.f - y.r.f);
+    todas.forEach(o => { o.n = ++n; }); const l = filtrando() ? todas.filter(o => passaFiltro(o.t)) : todas; if (!l.length) continue; vistas += l.length;
+    const id = 'q:' + a.id, ab = ui.abertos[id] !== 0; V.push({ k: 'area', id, nome: a.nome, edt: '', s: Math.min(...l.map(o => o.r.s)), f: Math.max(...l.map(o => o.r.f)), ab, n: l.length });
+    if (ab) for (const { t, r, n } of l) linhasTarefa(t, r, n + '');
+  }
+  return vistas;
+}
+function linhasTarefa(t, r, num) {
+  const ab = ui.abertos['t:' + t.id]; indice.set(t.id, V.length); V.push({ k: 'task', id: t.id, t, r, edt: num, s: r.s, f: r.f, ab }); if (!ab) return;
+  let de = 0; t.subs.forEach((x, j) => { const [s, f] = M.datasSub(r, R.tz, de, x[1]); de += x[1]; V.push({ k: 's', id: t.id + '#' + j, t, r, j, nome: x[0], edt: num + '.' + (j + 1), s, f, m: x[1] }); });
+}
 const G = [];
 function montarLinhas() {
   const g = grupos(), fil = filtrando(); V = []; indice = new Map(); G.length = 0; let ai = 1, n = 0;
+  if (ui.aba === 'seq') return linhasSequencia(g);
   const ext = l => l.reduce((a, t) => { const r = R.res.get(t.id); return [Math.min(a[0], r.s), Math.max(a[1], r.f)]; }, [Infinity, -Infinity]);
   if (!fil) {
     const ms = [{ k: 'm', id: 'inicio', nome: 'Início da parada', s: M.deIso(CAL.inicio) }, ...LIB.map(l => ({ k: 'm', id: 'lib-' + l.id, nome: 'Liberação ' + l.nome, s: R.liberacao(l.id) })), { k: 'm', id: 'fim', nome: 'Fim da parada', s: M.deIso(CAL.fim) }];
@@ -1618,10 +1643,7 @@ function montarLinhas() {
     for (const d of ['P', 'M', 'E']) {
       if (ds[d].length) di++; if (!li[d].length) continue; const id = a.id + '.' + d, [s, f] = ext(li[d]), ab = fil ? ui.abertos[id] !== 0 : ui.abertos[id];
       V.push({ k: 'disc', id, nome: DISC[d], edt: ai + '.' + di, s, f, ab, n: li[d].length }); if (!ab) continue;
-      for (const t of li[d]) {
-        const r = R.res.get(t.id); indice.set(t.id, V.length); V.push({ k: 'task', id: t.id, t, r, edt: edt.get(t.id), s: r.s, f: r.f, ab: ui.abertos['t:' + t.id] });
-        if (ui.abertos['t:' + t.id]) { let de = 0; t.subs.forEach((x, j) => { const [s, f] = M.datasSub(r, R.tz, de, x[1]); de += x[1]; V.push({ k: 's', id: t.id + '#' + j, t, r, j, nome: x[0], edt: edt.get(t.id) + '.' + (j + 1), s, f, m: x[1] }); }); }
-      }
+      for (const t of li[d]) linhasTarefa(t, R.res.get(t.id), edt.get(t.id));
     }
   }
   return n;
@@ -1666,12 +1688,13 @@ function linhaEsq(v, i) {
 function linhaDir(v, i) {
   const l = x(v.s), w = Math.max(3, x(v.f) - l), at = v.k === 'task' ? v.r.atrasa : v.k === 's' && v.r.atrasa && v.f > v.r.prazo;
   const cls = (v.k === 'area' || v.k === 'disc' ? 'g' : v.k === 'm' ? 'm' : v.k === 's' ? 's ' + v.t.disc : v.t.disc) + (at ? ' at' : '') + (v.t && v.t.id === ui.sel ? ' sel' : '');
-  const rot = v.k === 'task' ? equipeTxt(v.t) + (v.t.resp ? ', ' + v.t.resp : '') : v.k === 'm' ? dh(v.s) : '';
+  const horas = ui.aba === 'seq' ? dh(v.s) + ' a ' + (data(v.s) === data(v.f) ? hora(v.f) : dh(v.f)) : '';
+  const rot = horas && v.k !== 'area' ? horas + (v.k === 'task' ? ', ' + equipeTxt(v.t) : '') : v.k === 'task' ? equipeTxt(v.t) + (v.t.resp ? ', ' + v.t.resp : '') : v.k === 'm' ? dh(v.s) : '';
   return `<div class="b ${cls}" style="top:${i * H}px" data-k="${h(v.id)}" data-t="${v.k}"><i data-a="ver" style="left:${l}px;width:${w}px"></i>${rot ? `<em style="left:${l + (v.k === 'm' ? 6 : w)}px">${h(rot)}</em>` : ''}</div>`;
 }
 function rolar() {
-  if (ui.aba !== 'gantt') return; const r = $('rolo'), a = Math.max(0, Math.floor(r.scrollTop / H) - 6), b = Math.min(V.length, Math.ceil((r.scrollTop + r.clientHeight) / H) + 6);
-  if (alt === a + ':' + b) return; alt = a + ':' + b; ui.topo = r.scrollTop;
+  if (!grade(ui.aba)) return; const r = $('rolo'), a = Math.max(0, Math.floor(r.scrollTop / H) - 6), b = Math.min(V.length, Math.ceil((r.scrollTop + r.clientHeight) / H) + 6);
+  if (alt === a + ':' + b) return; alt = a + ':' + b; ui.topo[ui.aba] = r.scrollTop;
   const at = document.activeElement, fk = $('esq').contains(at) ? [at.closest('.r')?.dataset.k, at.dataset.a] : null;
   const vis = V.slice(a, b); $('esq').innerHTML = vis.map((v, i) => linhaEsq(v, a + i)).join('');
   if (fk) for (const e of $('esq').children) if (e.dataset.k === fk[0]) e.querySelector(`[data-a="${fk[1]}"]`)?.focus({ preventScroll: true });
@@ -1680,6 +1703,10 @@ function rolar() {
   let s = ''; const liga = (de, i, cl) => { const p = V[de], q = V[i]; if (!p || Math.min(de, i) > b || Math.max(de, i) < a) return; const x1 = x(p.f), y1 = de * H + 18, x2 = x(q.s), y2 = i * H + (i > de ? 9 : 27); s += `<path class="${cl}" d="M${x1} ${y1}h6V${i > de ? y2 - 5 : y2 + 5}H${Math.max(x2 + 2, x2)}V${y2}m-3 ${i > de ? -4 : 4}l3 ${i > de ? 4 : -4}l3 ${i > de ? -4 : 4}"/>`; };
   vis.forEach((v, k) => { const i = a + k; if (v.k === 's' && v.j) liga(i - 1, i, ''); if (v.k === 'task') { for (const p of v.t.pred || []) if (indice.has(p)) liga(indice.get(p), i, ''); for (const p of v.r.filaDe) if (indice.has(p) && !(v.t.pred || []).includes(p)) liga(indice.get(p), i, 'fila'); } });
   $('setas').innerHTML = s;
+  if (ui.aba === 'seq') { // ao descer a lista, a linha do tempo acompanha quando menos da metade das barras está à vista
+    const d = $('dir'), e = X0 + d.scrollLeft / PX, f = e + d.clientWidth / PX, l = V.slice(Math.ceil(r.scrollTop / H), Math.floor((r.scrollTop + r.clientHeight) / H)).filter(v => v.k !== 'area');
+    if (l.filter(v => v.s < f && v.f > e).length < l.length / 2) d.scrollLeft = x(l[0].s) - 60;
+  }
 }
 function resumo(n) {
   let hh = 0, sub = 0, at = 0, av = 0, fim = -Infinity; for (const t of T.values()) { const r = R.res.get(t.id); hh += r.dur * r.gente.length / 60; sub += t.subs.length; at += r.atrasa; if (r.f > fim) fim = r.f; if (!r.atrasa && avisosDe(t).length) av++; }
@@ -1689,7 +1716,7 @@ function botoes() {
   $('desf').disabled = !feito.length; $('refa').disabled = !refeito.length; const nm = mud.size;
   document.querySelector('[data-aba=alteracoes]').textContent = 'Alterações' + (nm ? ' (' + nm + ')' : '');
   const nf_ = Object.values(ui.f).filter(Boolean).length; $('bfil').textContent = 'Filtros' + (nf_ ? ' (' + nf_ + ')' : ''); $('bfil').setAttribute('aria-expanded', ui.filtros);
-  $('bniv').textContent = Object.values(ui.abertos).filter(Boolean).length > 8 ? 'Fechar tudo' : 'Abrir tudo';
+  $('bniv').textContent = nAbertos() > 8 ? 'Fechar tudo' : 'Abrir tudo';
   $('bsel').setAttribute('aria-pressed', !!ui.marca); $('bsel').textContent = ui.marca ? 'Sair da seleção' : 'Selecionar';
   const L = $('lote'); L.hidden = !ui.marca;
   if (ui.marca) { for (const i of ui.marca) if (!T.has(i)) ui.marca.delete(i); const n = ui.marca.size, d = n ? '' : 'disabled';
@@ -1770,8 +1797,8 @@ function criar() {
   if (!salvarT(t, 'Tarefa criada.')) return; ui.nova = null; ir(t.id);
 }
 function ir(id) {                       // abre os grupos, seleciona e rola até a tarefa
-  const t = T.get(id); if (!t) return; ui.sel = id; ui.nova = null; ui.foco = null; if (ui.aba !== 'gantt') aba('gantt'); if (filtrando() && !passaFiltro(t)) { ui.busca = $('busca').value = ''; ui.f = {}; filtros(); }
-  ui.abertos[t.area] = 1; ui.abertos[t.area + '.' + t.disc] = 1; desenhar(); painel(); const i = indice.get(id), r = $('rolo'); if (i != null && (i * H < r.scrollTop || i * H > r.scrollTop + r.clientHeight - 80)) r.scrollTop = i * H - 120; levarTempo(R.res.get(id).s); rolar();
+  const t = T.get(id); if (!t) return; ui.sel = id; ui.nova = null; ui.foco = null; if (!grade(ui.aba)) aba('gantt'); if (filtrando() && !passaFiltro(t)) { ui.busca = $('busca').value = ''; ui.f = {}; filtros(); }
+  for (const k of [t.area, t.area + '.' + t.disc, 'q:' + t.area]) ui.abertos[k] = 1; desenhar(); painel(); const i = indice.get(id), r = $('rolo'); if (i != null && (i * H < r.scrollTop || i * H > r.scrollTop + r.clientHeight - 80)) r.scrollTop = i * H - 120; levarTempo(R.res.get(id).s); rolar();
 }
 const levarTempo = t => { const d = $('dir'), p = x(t); if (p < d.scrollLeft || p > d.scrollLeft + d.clientWidth - 80) d.scrollLeft = p - 60; };
 function acharPred() {
@@ -1782,8 +1809,9 @@ function acharPred() {
 
 // ---------- outras abas ----------
 function aba(a) {
-  ui.aba = a; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = a !== 'gantt'; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes';
-  if (a !== 'gantt') { ui.sel = ui.nova = null; } painel(); desenhar(); if (a === 'gantt') { $('rolo').scrollTop = ui.topo; rolar(); }
+  const topo = ui.topo[a], g = grade(a); ui.aba = a; $('vg').classList.toggle('seq', a === 'seq'); $('cab1').textContent = a === 'seq' ? 'Nº' : 'EDT'; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = !g; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes';
+  if (!g) ui.sel = ui.nova = null; if (a === 'seq') ui.marca = ui.nova = null; painel(); desenhar();
+  if (g) { $('rolo').scrollTop = topo || 0; if (a === 'seq' && topo == null && V[1]) levarTempo(V[1].s); rolar(); }
 }
 function usoEquipes() {
   const u = new Map(); for (const k of E.keys()) u.set(k, { n: 0, hh: 0, at: 0, max: 0, fim: null, dias: {} });
@@ -1868,9 +1896,9 @@ const A = {
   desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
   nova: () => novaTarefa(), criar, fechar: () => { ui.sel = ui.nova = null; ui.foco = null; painel(); },
   filtros: () => { ui.filtros = !ui.filtros; filtros(); botoes(); medir(); }, limpar: () => { ui.f = {}; ui.busca = $('busca').value = ''; filtros(); desenhar(); },
-  'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = 0; filtros(); aba('gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = 0; filtros(); aba('gantt'); },
+  'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); },
   selecionar: () => { ui.marca = ui.marca ? null : new Set(); botoes(); alt = -1; rolar(); },
-  nivel: () => { if (Object.values(ui.abertos).filter(Boolean).length > 8) ui.abertos = {}; else for (const a of B.area) { ui.abertos[a.id] = 1; for (const d in DISC) ui.abertos[a.id + '.' + d] = 1; } if ($('bniv').textContent === 'Fechar tudo') ui.abertos = {}; desenhar(); },
+  nivel: () => { if (nAbertos() > 8) ui.abertos = {}; else for (const a of B.area) { ui.abertos[a.id] = 1; for (const d in DISC) ui.abertos[a.id + '.' + d] = 1; } if ($('bniv').textContent === 'Fechar tudo') ui.abertos = {}; desenhar(); },
   abrir: (b, k, t) => { const id = t === 'task' ? 't:' + k : k, v = V.find(v => v.id === k); ui.abertos[id] = v.ab ? 0 : 1; desenhar(); },
   ver: (b, k, t) => { if (t === 'area' || t === 'disc') return A.abrir(b, k, t); if (t === 'm') return aba('premissas'); if (ui.marca && t === 'task') return A.marcar(b, k); const [id, j] = k.split('#'); ui.nova = null; ui.sel = id; ui.foco = j != null ? +j : null; painel(); alt = -1; levarTempo(R.res.get(id).s); rolar(); if (j != null) $('s-n-' + j)?.scrollIntoView({ block: 'center' }); },
   marcar: (b, k) => { ui.marca.has(k) ? ui.marca.delete(k) : ui.marca.add(k); botoes(); alt = -1; rolar(); },
@@ -1883,7 +1911,7 @@ const A = {
   's-add': () => { mudarT(ui.sel, t => t.subs.push(['NOVA SUBTAREFA', 30])); ui.foco = null; painel(); const i = $('s-n-' + (T.get(ui.sel).subs.length - 1)); i?.focus(); i?.select(); }, 's-tirar': b => { const j = +b.dataset.j; ui.foco = null; if (T.get(ui.sel).subs.length < 2) return avisar('A tarefa precisa de pelo menos uma subtarefa.'); mudarT(ui.sel, t => t.subs.splice(j, 1), 'Subtarefa retirada.'); painel(); },
   's-sobe': b => mover(+b.dataset.j, -1), 's-desce': b => mover(+b.dataset.j, 1),
   'ne-add': () => { const n = $('ne-nome').value.trim().toUpperCase(), q = +$('ne-n').value; if (!n) return avisar('Escreva o nome da equipe.'); if (E.has(n)) return avisar('Essa equipe já existe.'); const b = baseE.get(n), id = b ? b.doc : 'n' + Date.now().toString(36); gravar([['equipes/' + id, { id: n, n: Math.max(1, q || 1), tipo: 'nova' }]], 'Equipe adicionada.'); $('ne-nome').value = ''; },
-  'eq-mais': b => { const k = eqDe(b); salvarEquipe(k, { n: E.get(k).n + 1 }); }, 'eq-menos': b => { const k = eqDe(b); salvarEquipe(k, { n: Math.max(1, E.get(k).n - 1) }); }, 'eq-gente': b => { const k = eqDe(b); ui.eqAberta = ui.eqAberta === k ? null : k; telaEquipes(); }, 'eq-tarefas': b => { ui.f = { equipe: eqDe(b) }; ui.filtros = true; ui.topo = 0; filtros(); aba('gantt'); },
+  'eq-mais': b => { const k = eqDe(b); salvarEquipe(k, { n: E.get(k).n + 1 }); }, 'eq-menos': b => { const k = eqDe(b); salvarEquipe(k, { n: Math.max(1, E.get(k).n - 1) }); }, 'eq-gente': b => { const k = eqDe(b); ui.eqAberta = ui.eqAberta === k ? null : k; telaEquipes(); }, 'eq-tarefas': b => { ui.f = { equipe: eqDe(b) }; ui.filtros = true; ui.topo = {}; filtros(); aba('gantt'); },
   'eq-retirar': b => { const k = eqDe(b); gravar([[eqPath(k), baseE.has(k) ? { id: k, x: 1 } : null]], 'Equipe retirada.'); },
   'gente-tirar': b => { const k = eqDe(b), g = +b.dataset.g, e = E.get(k), nomes = Array.from({ length: e.n }, (_, i) => e.nomes?.[i] || ''); nomes.splice(g, 1); const l = [];
     for (const t of T.values()) if (t.equipe?.some(q => q.p === k && q.fixo)) { const c = copia(t); for (const q of c.equipe) if (q.p === k && q.fixo) { q.w = q.w.filter(i => i !== g).map(i => i > g ? i - 1 : i); if (!q.w.length) { delete q.w; delete q.fixo; } else if (q.w.length < q.n) q.n = q.w.length; } l.push(['tarefas/' + t.id, c]); }

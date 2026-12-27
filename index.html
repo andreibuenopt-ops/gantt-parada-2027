@@ -96,6 +96,12 @@ section{min-height:0;overflow:auto}
 #lote select{width:auto;max-width:230px;color:var(--ink)}#lote button{border-color:currentColor}
 .rodape{grid-row:5}
 
+/* aba Sequência */
+.legenda{display:none;gap:4px 16px;flex-wrap:wrap;font-size:14px;margin-left:auto}
+.legenda span::before{content:"";display:inline-block;width:18px;height:10px;margin-right:6px;border-radius:2px;background:var(--mec)}
+.legenda .E::before{background:var(--ele)}.legenda .P::before{background:var(--pro);border:2px solid var(--prob)}.legenda .at::before{background:var(--alarme)}
+.seq .legenda{display:flex}.seq :is([data-a=nova],[data-a=selecionar],[data-a=nivel]){display:none}
+
 /* painel da tarefa */
 #det{overflow:auto;background:var(--painel);padding:14px 16px 40px;display:grid;gap:16px;align-content:start;border-left:1px solid var(--linha);overscroll-behavior:contain}
 .campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -176,7 +182,7 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
     <button id="subir" data-a="subir" class="borda" hidden></button><button id="excel" data-a="excel" class="borda so-pc" hidden>Baixar Excel</button><claude-comment></claude-comment><claude-share></claude-share><button id="entrar" data-a="entrar" class="borda" hidden>Entrar</button></div>
   <div id="resumo" class="num">&nbsp;</div>
   <nav role="tablist" aria-label="Partes do Gantt">
-    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="equipes">Equipes</button>
+    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="seq">Sequência</button><button role="tab" data-aba="equipes">Equipes</button>
     <button role="tab" data-aba="premissas">Turno e prazos</button><button role="tab" data-aba="alteracoes">Alterações</button></nav>
 </header>
 <main id="main">
@@ -188,9 +194,10 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
       <button class="borda" data-a="selecionar" id="bsel" aria-pressed="false">Selecionar</button>
       <button class="borda so-pc" data-a="nivel" id="bniv">Abrir tudo</button>
       <select id="zoom" class="so-pc" aria-label="Escala do tempo"><option value="0">Parada inteira</option><option value="150">Por dia</option><option value="600">Por turno</option><option value="2400">Por hora</option></select>
+      <div class="legenda" aria-label="Cores das barras"><span class="P">Produção</span><span class="M">Mecânica</span><span class="E">Elétrica</span><span class="at">Passa do prazo</span></div>
     </div>
     <div id="filtros" hidden></div>
-    <div class="cab"><div class="cols"><span class="c1">EDT</span><span>Tarefa</span><span>Duração</span><span>Início</span><span class="c5">Fim</span><span class="c6">Equipe</span></div><div class="cabt" id="cabt"></div></div>
+    <div class="cab"><div class="cols"><span class="c1" id="cab1">EDT</span><span>Tarefa</span><span>Duração</span><span>Início</span><span class="c5">Fim</span><span class="c6">Equipe</span></div><div class="cabt" id="cabt"></div></div>
     <div id="rolo" tabindex="-1"><div id="pista"><div id="esq"></div><div id="dir"><div id="tela"><svg id="setas" aria-hidden="true"></svg><div id="barras"></div></div></div></div><p id="vazio" hidden>Nenhuma tarefa com esses filtros.</p></div>
     <div class="rodape"><div id="hs" tabindex="-1"><div></div></div><div id="lote" hidden></div></div>
   </section>
