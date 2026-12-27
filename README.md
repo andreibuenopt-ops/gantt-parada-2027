@@ -4,11 +4,11 @@ Página editável com tarefas, subtarefas, equipes, prazos e predecessoras.
 
 ## Como abrir
 
-1. Abra o arquivo `Gantt_Parada_2027.html` aqui no GitHub.
-2. Clique no botão de baixar (Download raw file).
-3. Abra o arquivo baixado com dois cliques, no Chrome ou no Edge.
+https://andreibuenopt-ops.github.io/gantt-parada-2027/
 
-As alterações feitas nesse arquivo ficam salvas só no navegador em que foram feitas. Elas não voltam para o GitHub nem aparecem em outro aparelho.
+As alterações feitas por esse link ficam salvas só no navegador em que foram feitas. Elas não voltam para o GitHub nem aparecem em outro aparelho.
+
+Para usar sem internet, baixe `Gantt_Parada_2027.html` e abra no Chrome ou no Edge.
 
 ## Arquivos
 
