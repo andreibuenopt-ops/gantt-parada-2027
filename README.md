@@ -6,9 +6,11 @@ Página editável com tarefas, subtarefas, equipes, prazos e predecessoras.
 
 https://andreibuenopt-ops.github.io/gantt-parada-2027/
 
-As alterações feitas por esse link ficam salvas só no navegador em que foram feitas. Elas não voltam para o GitHub nem aparecem em outro aparelho.
+Qualquer pessoa com o link vê o Gantt. Para alterar, clique em Entrar e use o login de editor: o que mudar aparece para todo mundo em até 20 segundos.
 
-Para usar sem internet, baixe `Gantt_Parada_2027.html` e abra no Chrome ou no Edge.
+O banco fica no Supabase. `supabase/preparar_banco.sql` cria a tabela e as regras de acesso, e `banco.js` faz a ligação.
+
+`Gantt_Parada_2027.html` é a mesma página em um arquivo só. Sem internet, mostra a versão base, só para consulta.
 
 ## Arquivos
 

@@ -44,8 +44,9 @@ const nomePessoa = (p, i) => E.get(p)?.nomes?.[i] || p + ' ' + dois(i + 1);
 
 // ---------- alterações, desfazer ----------
 const canon = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(c => [c, v[c]])) : v);
-const feito = [], refeito = []; let pronto = false;
+const feito = [], refeito = []; let pronto = false, edita = !window.BANCO; // com banco online, só o editor altera
 function gravar(lista, msg) {          // lista: [caminho, documento ou null para voltar à versão 1]
+  if (!edita) { avisar('Só consulta. Para mudar o Gantt, entre com o login de editor.'); return false; }
   if (!pronto) { avisar('Ainda carregando o que foi salvo. Tente de novo em instantes.'); return false; }
   const passo = [];
   for (let [p, d] of lista) {
@@ -59,6 +60,7 @@ function gravar(lista, msg) {          // lista: [caminho, documento ou null par
   passo.forEach(x => enviar(x[0])); depois(); if (msg) avisar(msg, true); return true;
 }
 function andar(de, para, k) {
+  if (!edita) return;
   const passo = de.pop(); if (!passo) return;
   for (const x of passo) { const d = x[k]; if (d) mud.set(x[0], d); else mud.delete(x[0]); enviar(x[0]); }
   para.push(passo); depois(); painel(); esconderAviso();
@@ -93,11 +95,11 @@ async function um(p) {
   let ok = false;
   for (let i = 0; i < 5 && !ok; i++) {
     try { const d = mud.get(p); if (d) await db.doc(p).set(copia(d)); else await db.doc(p).delete(); ok = true; }
-    catch (e) { if (!['unavailable', 'resource_exhausted'].includes(e?.code)) break; await new Promise(r => setTimeout(r, 700 * 2 ** i + Math.random() * 400)); }
+    catch (e) { if (e?.code === 'sem-login') { saiu(); break; } if (!['unavailable', 'resource_exhausted'].includes(e?.code)) break; await new Promise(r => setTimeout(r, 700 * 2 ** i + Math.random() * 400)); }
   }
   indo.delete(p); if (!ok) { pend.add(p); erroSalvar = true; }
   if (erroSalvar) { if (!indo.size) status('Há alteração sem salvar', true); return; }
-  if (pend.size) escoar(); else if (!indo.size) status('Tudo salvo');
+  if (pend.size) escoar(); else parado();
 }
 function receber(col, snap) {
   let mudou = false; const vistos = new Set();
@@ -112,16 +114,43 @@ async function ligarBanco() {
   status('Carregando o que foi salvo');
   const cols = ['tarefas', 'equipes', 'config'], ok = new Set();
   const lento = setTimeout(() => { if (!pronto) status('Sem resposta do salvamento ainda. Dá para consultar.', true); }, 10000);
+  if (window.BANCO) { db = window.BANCO; ouvirBanco(cols, ok, lento); await db.iniciar(conexao); clearTimeout(lento); return acesso(); }
   try { db = window.claude?.use ? await window.claude.use('db') : null; } catch { db = null; }
   if (!db) {
     clearTimeout(lento); local = true; try { for (const [p, d] of JSON.parse(localStorage.getItem('gantt-parada-2027') || '[]')) mud.set(p, d); } catch {}
     pronto = true; status('Alterações ficam só neste aparelho'); depois(); painel(); return;
   }
+  ouvirBanco(cols, ok, lento);
+}
+function ouvirBanco(cols, ok, lento) {
   for (const c of cols) db.collection(c).onSnapshot(s => {
     const m = receber(c, s);
-    if (!s.metadata.fromCache) { ok.add(c); if (!pronto && ok.size === cols.length) { pronto = true; clearTimeout(lento); status('Tudo salvo'); } }
+    if (!s.metadata.fromCache) { ok.add(c); if (!pronto && ok.size === cols.length) { pronto = true; clearTimeout(lento); parado(); } }
     if (m) { depois(); if (!$('det').contains(document.activeElement)) painel(); }
   }, () => { clearTimeout(lento); pronto = false; status('O salvamento parou. Recarregue a página para continuar editando.', true); });
+}
+
+// ---------- login de editor (só com banco online) ----------
+const LOCAL = 'gantt-parada-2027', daqui = () => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
+const parado = () => { if (!pend.size && !indo.size) status(edita ? 'Tudo salvo' : 'Só consulta'); };
+function conexao(ok) { if (ok) { parado(); if (!edita) acesso(); } else status(pronto ? 'Sem conexão. Tentando de novo.' : 'Sem conexão com o banco. Mostrando a versão base.', true); }
+function modo(e) {
+  edita = e; document.body.classList.toggle('consulta', !e); $('entrar').textContent = e ? 'Sair' : 'Entrar'; const n = e ? daqui().length : 0; $('subir').hidden = !n; $('subir').textContent = 'Enviar ' + pl(n, 'alteração deste aparelho', 'alterações deste aparelho');
+  if (!e) { ui.marca = ui.nova = null; feito.length = refeito.length = 0; } botoes(); painel(); travar(); alt = -1; rolar();
+}
+async function acesso() { try { modo(await db.editor()); if (pronto) parado(); } catch { modo(false); } }
+function saiu() { modo(false); status('O login venceu. Entre de novo para salvar.', true); }
+const LIVRES = /^(f-|busca|zoom)/;
+function travar() { if (window.BANCO) for (const c of ['det', 've', 'vp']) for (const e of $(c).querySelectorAll('input,select,textarea')) if (!LIVRES.test(e.id)) e.disabled = !edita; }
+if (window.BANCO) {
+  document.body.classList.add('consulta'); $('entrar').hidden = false; for (const c of ['det', 've', 'vp']) new MutationObserver(travar).observe($(c), { childList: true });
+  $('login').addEventListener('close', () => { $('l-senha').value = ''; $('l-erro').hidden = true; });
+  $('f-login').addEventListener('submit', async ev => {
+    ev.preventDefault(); const b = $('l-ok'), er = $('l-erro'); b.disabled = true; er.hidden = true;
+    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar aparece para todo mundo.'); }
+    catch (e) { er.textContent = e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : e.code === 'nao-editor' ? 'Esse login existe, mas não tem permissão para editar.' : /confirm/i.test(e.message) ? 'Falta confirmar o e-mail desse usuário no Supabase.' : 'E-mail ou senha não conferem.'; er.hidden = false; }
+    b.disabled = false;
+  });
 }
 
 // ---------- lista de linhas ----------
@@ -417,7 +446,7 @@ const semBase = t => { for (const e of t.equipe || []) if (!e.fixo) delete e.w; 
 function novaTarefa(extra) { const s = ui.sel && T.get(ui.sel); ui.nova = { nome: '', area: s?.area || ui.f.area || 'patio', disc: s?.disc || ui.f.disc || 'M', resp: s?.resp || ui.f.resp || '', dur: '4h', p: s?.equipe?.[0]?.p || ui.f.equipe || '', n: 2, modelo: '', ...extra }; ui.sel = null; painel(); alt = -1; rolar(); $('n-nome').focus(); }
 
 const A = {
-  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, resalvar: () => { erroSalvar = false; escoar(); },
+  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
   nova: () => novaTarefa(), criar, fechar: () => { ui.sel = ui.nova = null; ui.foco = null; painel(); },
   filtros: () => { ui.filtros = !ui.filtros; filtros(); botoes(); medir(); }, limpar: () => { ui.f = {}; ui.busca = $('busca').value = ''; filtros(); desenhar(); },
   'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = 0; filtros(); aba('gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = 0; filtros(); aba('gantt'); },
