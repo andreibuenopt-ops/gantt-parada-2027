@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gantt da parada 2027</title>
+<meta name="claude:search" content="Gantt editável da parada anual 2027 do MDF 02, no estilo do MS Project. Lista tarefas e subtarefas com responsável, equipe, duração, datas e predecessoras, e permite adicionar, editar e retirar cada item. As datas e a fila das equipes são recalculadas na hora. Tela cinza-aço com barras pretas e vermelho para o que passa do prazo. Também chamado de cronograma ou planejamento da parada.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--painel:light-dark(#d5dbe0,#23282d);--bg:light-dark(#fff,#16191c);--ink:light-dark(#111417,#eef1f3);--sub:light-dark(#4b565f,#a9b4bd);
+--linha:light-dark(#c3cbd1,#363d44);--fraca:light-dark(#e8ecef,#1f2428);--sel:light-dark(#e3e9ed,#2c343b);
+--mec:light-dark(#111417,#eef1f3);--ele:light-dark(#5f7a8e,#7f9db3);--pro:light-dark(#fff,#16191c);--alarme:light-dark(#d81f15,#ff5a4d);--sobre:light-dark(#fff,#111417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:22px}h2{font-size:24px}h3{font-size:17px}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:4px;background:none;font-weight:500;white-space:nowrap}
+button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+button:disabled{opacity:.4;cursor:default}
+button.cheio{background:var(--ink);color:var(--sobre)}button.cheio:hover{background:color-mix(in srgb,var(--ink) 82%,var(--bg))}
+button.borda{border-color:var(--ink)}
+button.perigo{color:var(--alarme);border-color:currentColor}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;font-size:16px;border:1px solid var(--linha);border-radius:4px;background:var(--bg)}
+textarea{min-height:80px;resize:vertical}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--ink);flex:none}
+:focus-visible{outline:3px solid var(--alarme);outline-offset:1px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub)}.verm{color:var(--alarme);font-weight:600}
+
+/* topo */
+.topo{background:var(--painel);padding:10px 16px 0;display:grid;gap:8px}
+.l{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.l .vao{flex:1}
+#status{font-size:14px;color:var(--sub);padding-inline:6px}
+#status.erro{color:var(--alarme);font-weight:600}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav button{border-radius:4px 4px 0 0;flex:none}
+nav button[aria-selected=true]{background:var(--bg)}
+#resumo{font-size:14px;padding:4px 0}
+#resumo button{min-height:32px;padding:0 6px;color:var(--alarme);text-decoration:underline;text-underline-offset:3px}
+
+/* corpo */
+main{min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr)}
+main.aberto{grid-template-columns:minmax(0,1fr) 440px}
+section{min-height:0;overflow:auto}
+#vg{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden}
+.barra{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;align-items:center}
+.barra #busca{flex:1 1 200px;max-width:380px}
+.barra select{width:auto}
+#filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:0 16px 10px}
+.cab{display:grid;grid-template-columns:var(--esq) minmax(0,1fr);background:var(--painel);font-size:13px;height:44px;border-block:1px solid var(--linha)}
+.cols{display:grid;grid-template-columns:var(--cols);align-items:end;padding:0 0 5px 16px;font-weight:600;border-right:1px solid var(--linha)}
+.cabt{overflow:hidden;position:relative}
+.cabt div{position:absolute;bottom:5px;white-space:nowrap;font-weight:500}
+.cabt .dia{bottom:auto;top:3px;padding-left:4px;border-left:1px solid var(--sub);font-weight:600;height:41px;overflow:hidden}
+#rolo{overflow-y:auto;overflow-x:hidden;position:relative;overscroll-behavior:contain}
+#pista{position:relative;display:grid;grid-template-columns:var(--esq) minmax(0,1fr)}
+#esq{position:relative;border-right:1px solid var(--linha)}
+#dir{overflow-x:auto;overflow-y:hidden;position:relative;scrollbar-width:none}#dir::-webkit-scrollbar{display:none}
+#tela{position:relative;height:100%}
+.r{position:absolute;left:0;right:0;height:36px;display:grid;grid-template-columns:var(--cols);align-items:center;padding-left:16px;border-bottom:1px solid var(--fraca);font-size:14px;cursor:pointer}
+.r>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px}
+.r:hover{background:var(--fraca)}
+.r.sel,.b.sel{background:var(--sel)}
+.r.area{background:var(--painel);font-weight:600}.r.disc{background:var(--fraca);font-weight:600}
+.r .nm{display:flex;align-items:center;gap:2px}
+.r .nm button{min-height:34px;padding:0 4px;text-align:left;overflow:hidden;text-overflow:ellipsis;font-weight:inherit;flex:0 1 auto}
+.r .nm button.seta{width:28px;flex:none;text-align:center}
+.r.task .nm>button:last-child{font-weight:500}.r.s .nm>button:last-child{font-weight:400;color:var(--sub)}
+.b{position:absolute;left:0;height:36px;width:100%}
+.b i{position:absolute;top:10px;height:16px;min-width:3px;border-radius:2px;background:var(--mec);cursor:pointer}
+.b.E i{background:var(--ele)}.b.P i{background:var(--pro);border:2px solid var(--mec)}
+.b.g i{top:12px;height:8px;border-radius:0;background:var(--sub);border:0;clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 5px) 60%,5px 60%,0 100%)}
+.b.m i{width:14px!important;height:14px;margin-left:-7px;rotate:45deg;border-radius:0;top:11px;background:var(--ink);border:0}
+.b.s i{top:13px;height:10px}
+.b.at i{background:var(--alarme);border-color:var(--alarme)}
+.b em{position:absolute;top:8px;font:13px/20px Inter,sans-serif;white-space:nowrap;padding-left:7px;color:var(--sub);pointer-events:none}
+.risco{position:absolute;top:0;bottom:0;width:2px;background:var(--alarme);pointer-events:none}
+#setas{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#setas path{fill:none;stroke:var(--sub);stroke-width:1.3}#setas path.fila{stroke-dasharray:2 3;opacity:.75}
+#hs{overflow-x:auto;margin-left:var(--esq);height:16px}#hs div{height:1px}
+#vazio{position:absolute;inset:60px 16px auto;text-align:center}
+#lote{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 16px;background:var(--ink);color:var(--sobre)}
+#lote select{width:auto;max-width:230px;color:var(--ink)}#lote button{border-color:currentColor}
+.rodape{grid-row:5}
+
+/* painel da tarefa */
+#det{overflow:auto;background:var(--painel);padding:14px 16px 40px;display:grid;gap:16px;align-content:start;border-left:1px solid var(--linha);overscroll-behavior:contain}
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.campos .t{grid-column:1/-1}
+label.c{display:grid;align-content:start;gap:3px;font-size:14px;font-weight:500}
+label.c small,.nota{font-size:13px;color:var(--sub);font-weight:400}
+.datas{background:var(--ink);color:var(--sobre);padding:12px 14px;border-radius:4px;display:grid;gap:4px}
+.datas b{font:600 20px/1.15 "Inter Tight",Inter,sans-serif}
+.datas.at{background:var(--alarme);color:light-dark(#fff,#111417)}
+.lin{display:flex;gap:6px;align-items:center}
+.lin+.lin{margin-top:6px}
+.nomes .lin+.lin{margin-top:0}
+.lin button{flex:none;padding:0 11px}
+.bloco{display:grid;gap:8px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:4px;padding:2px 2px 2px 10px;font-size:14px}
+.chip>span{flex:1;overflow-wrap:anywhere;padding-block:6px}
+#subs{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+#subs li{background:var(--bg);border-radius:4px;padding:8px;display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px}
+#subs li>div{grid-column:1/-1;display:flex;align-items:center;gap:2px;font-size:13px}
+#subs li>div button{min-height:36px;padding:0 10px}
+#subs li.foco{outline:2px solid var(--ink)}
+.achados{display:grid;background:var(--bg);border-radius:4px;max-height:260px;overflow:auto}
+.achados button{white-space:normal;text-align:left;padding:8px 10px;border-radius:0;border-bottom:1px solid var(--fraca);font-size:14px;font-weight:400}
+.gente{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;max-height:230px;overflow:auto;background:var(--bg);padding:6px 10px;border-radius:4px}
+.gente label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+
+/* outras abas */
+.pag{max-width:1180px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:18px}
+.eq{border-top:1px solid var(--linha);padding:12px 0;display:grid;grid-template-columns:minmax(200px,1.5fr) 150px minmax(210px,1.4fr) minmax(150px,1fr) auto;gap:8px 18px;align-items:center}
+.eq .passo{display:grid;grid-template-columns:44px 1fr 44px;gap:2px}.passo input{text-align:center;padding:4px}.passo button{padding:0;border-color:var(--linha)}
+.eq .nomes{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.carga{display:flex;align-items:end;gap:2px;height:44px}.carga i{flex:1;background:var(--mec);min-height:1px;max-height:100%}.carga i.ch{background:var(--ele)}
+.tab{display:grid;gap:8px}
+.lib{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:end;border-top:1px solid var(--linha);padding-top:10px}
+.mud{border-top:1px solid var(--linha);padding:10px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.mud>div{overflow-wrap:anywhere}
+ul.txt{margin:0;padding-left:20px;max-width:75ch}ul.txt li{margin-bottom:6px}
+#aviso{position:fixed;left:50%;bottom:76px;translate:-50% 0;background:var(--ink);color:var(--sobre);border-radius:4px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);z-index:9;box-shadow:0 6px 24px #0005}
+#aviso button{text-decoration:underline}
+#carregando{position:absolute;inset:0;background:var(--bg);display:grid;place-content:center;gap:10px;text-align:center;z-index:5}
+progress{width:260px;accent-color:var(--ink)}
+
+body{--esq:780px;--cols:74px minmax(0,1fr) 66px 104px 104px 130px}
+@media(min-width:1251px){body:has(main.aberto){--esq:500px;--cols:74px minmax(0,1fr) 66px 104px}main.aberto :is(.c5,.c6){display:none}}
+@media(min-width:1000px){.topo{grid-template-columns:auto minmax(0,1fr)}.topo>.l{grid-column:1/-1}nav{order:1}#resumo{order:2;text-align:right;align-self:center}}
+@media(max-width:1250px){body{--esq:440px;--cols:minmax(0,1fr) 66px 104px}.c1,.c5,.c6{display:none}main.aberto{grid-template-columns:minmax(0,1fr)}
+#det{position:absolute;inset:0 0 0 auto;width:min(440px,100%);z-index:4;box-shadow:-8px 0 30px #0004}}
+@media(max-width:860px){.eq{grid-template-columns:minmax(0,1fr) 150px}.eq .carga,.eq .inf{grid-column:1/-1}}
+@media(max-width:640px){
+body{--esq:100%;--cols:minmax(0,1fr)}
+h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inline:2px}#desf{padding:0 8px}.topo{padding:4px 12px 0;gap:0}
+.barra{padding:8px 12px}.barra #busca{flex:1 1 100%;max-width:none;order:-1}.so-pc{display:none!important}
+.barra button{padding:0 10px}
+#filtros{grid-template-columns:1fr 1fr;padding-inline:12px}
+#dir,#hs,.cols{display:none}.cab{grid-template-columns:1fr;height:26px;margin-inline:12px 12px;background:none}
+.cabt .dia{border-left-color:var(--linha);padding-left:2px;font-size:12px;font-weight:500}
+.r{height:62px;padding:4px 12px 0;align-content:start;grid-template-rows:32px 14px 8px}
+.r .nm button{min-height:32px}
+.r>.mob{display:block!important;font-size:12.5px;line-height:14px;color:var(--sub);padding-left:6px}
+.r>.mini{display:block!important;position:relative;overflow:visible;height:5px;margin-top:2px;padding:0}
+.mini i{position:absolute;height:5px;min-width:4px;background:var(--mec);border-radius:1px}.E .mini i{background:var(--ele)}.P .mini i{background:none;border:1px solid var(--mec)}.r.at .mini i{background:var(--alarme);border-color:var(--alarme)}
+.lib{grid-template-columns:1fr 1fr}.lib>:first-child{grid-column:1/-1}
+}
+.r>.mob,.r>.mini{display:none}
+@media(prefers-reduced-motion:no-preference){button{transition:background .12s}}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="l"><h1>Parada anual 2027, MDF 02</h1><span id="status" role="status">Carregando</span><span class="vao"></span>
+    <button id="desf" data-a="desfazer" disabled>Desfazer</button><button id="refa" data-a="refazer" disabled class="so-pc">Refazer</button>
+    <button id="excel" data-a="excel" class="borda so-pc" hidden>Baixar Excel</button><claude-comment></claude-comment><claude-share></claude-share></div>
+  <div id="resumo" class="num">&nbsp;</div>
+  <nav role="tablist" aria-label="Partes do Gantt">
+    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="equipes">Equipes</button>
+    <button role="tab" data-aba="premissas">Turno e prazos</button><button role="tab" data-aba="alteracoes">Alterações</button></nav>
+</header>
+<main id="main">
+  <section id="vg">
+    <div class="barra">
+      <button class="cheio" data-a="nova">Adicionar tarefa</button>
+      <input id="busca" type="search" placeholder="Buscar tarefa, número, responsável, equipe" aria-label="Buscar">
+      <button class="borda" data-a="filtros" id="bfil" aria-expanded="false">Filtros</button>
+      <button class="borda" data-a="selecionar" id="bsel" aria-pressed="false">Selecionar</button>
+      <button class="borda so-pc" data-a="nivel" id="bniv">Abrir tudo</button>
+      <select id="zoom" class="so-pc" aria-label="Escala do tempo"><option value="0">Parada inteira</option><option value="150">Por dia</option><option value="600">Por turno</option><option value="2400">Por hora</option></select>
+    </div>
+    <div id="filtros" hidden></div>
+    <div class="cab"><div class="cols"><span class="c1">EDT</span><span>Tarefa</span><span>Duração</span><span>Início</span><span class="c5">Fim</span><span class="c6">Equipe</span></div><div class="cabt" id="cabt"></div></div>
+    <div id="rolo" tabindex="-1"><div id="pista"><div id="esq"></div><div id="dir"><div id="tela"><svg id="setas" aria-hidden="true"></svg><div id="barras"></div></div></div></div><p id="vazio" hidden>Nenhuma tarefa com esses filtros.</p></div>
+    <div class="rodape"><div id="hs" tabindex="-1"><div></div></div><div id="lote" hidden></div></div>
+  </section>
+  <section id="ve" hidden></section>
+  <section id="vp" hidden></section>
+  <section id="va" hidden></section>
+  <aside id="det" hidden aria-label="Tarefa"></aside>
+  <div id="carregando"><p>Abrindo o Gantt</p><progress id="prog" max="1" value="0"></progress></div>
+</main>
+<div id="aviso" role="status" hidden></div>
+<datalist id="dl-resp"></datalist>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
