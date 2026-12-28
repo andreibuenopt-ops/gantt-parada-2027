@@ -10,5 +10,6 @@ dados = "".join(
 )
 html = html.replace('<script src="motor.js"></script>', dados + "<script>\n" + ler("motor.js") + "</script>")
 html = html.replace('<script src="banco.js"></script>', "<script>\n" + ler("banco.js") + "</script>")
+html = html.replace('<script src="semana.js"></script>', "<script>\n" + ler("semana.js") + "</script>")
 html = html.replace('<script src="app.js"></script>', "<script>\n" + ler("app.js") + "</script>")
 (pasta / "Gantt_Parada_2027.html").write_text(html, encoding="utf-8")

@@ -1,6 +1,6 @@
 -- Prepara o banco do Gantt da parada 2027.
 -- Antes de rodar: crie o seu usuário em Authentication > Users > Add user.
--- Leitura: qualquer pessoa com o link. Alteração: só quem está em privado.editores.
+-- Leitura do Gantt: qualquer pessoa com o link. Leitura das semanas: só editor. Alteração: só quem está em privado.editores.
 -- Pode rodar de novo sem perder dados.
 
 create schema if not exists privado;
@@ -50,6 +50,25 @@ drop policy if exists "editor altera" on public.gantt_itens;
 create policy "todos leem" on public.gantt_itens for select to anon, authenticated using (true);
 create policy "editor inclui" on public.gantt_itens for insert to authenticated with check ((select privado.eh_editor()));
 create policy "editor altera" on public.gantt_itens for update to authenticated
+  using ((select privado.eh_editor())) with check ((select privado.eh_editor()));
+
+-- Semanas das reuniões: só editor lê e altera. Quem abre o link sem login não vê nada daqui.
+create table if not exists public.gantt_semanas (
+  inicio date primary key check (extract(isodow from inicio) = 2),
+  dados jsonb not null check (jsonb_typeof(dados) = 'object' and pg_column_size(dados) < 200000),
+  atualizado_em timestamptz not null default clock_timestamp()
+);
+alter table public.gantt_semanas enable row level security;
+create or replace trigger gantt_semanas_hora before insert or update on public.gantt_semanas
+for each row execute function privado.marcar_hora();
+revoke all on public.gantt_semanas from public, anon, authenticated;
+grant select, insert, update on public.gantt_semanas to authenticated;
+drop policy if exists "editor le semana" on public.gantt_semanas;
+drop policy if exists "editor inclui semana" on public.gantt_semanas;
+drop policy if exists "editor altera semana" on public.gantt_semanas;
+create policy "editor le semana" on public.gantt_semanas for select to authenticated using ((select privado.eh_editor()));
+create policy "editor inclui semana" on public.gantt_semanas for insert to authenticated with check ((select privado.eh_editor()));
+create policy "editor altera semana" on public.gantt_semanas for update to authenticated
   using ((select privado.eh_editor())) with check ((select privado.eh_editor()));
 
 -- O primeiro editor é o único usuário que existe agora.

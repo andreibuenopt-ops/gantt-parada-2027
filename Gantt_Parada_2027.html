@@ -134,6 +134,21 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-size
 .consulta :is([data-a=nova],[data-a=selecionar],[data-a=desfazer],[data-a=refazer],[data-a=eq-tirar],[data-a=eq-add],[data-a=pred-tirar],[data-a=s-add],[data-a=s-tirar],[data-a=s-sobe],[data-a=s-desce],[data-a=duplicar],[data-a=original],[data-a=retirar],[data-a=ne-add],[data-a=eq-mais],[data-a=eq-menos],[data-a=eq-retirar],[data-a=gente-tirar],[data-a=volta1],[data-a=zerar],[data-a=incluir],#pbusca,#ne-nome,#ne-n){display:none}
 .consulta :disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink)}
 
+/* aba Semana */
+.sem h3{margin-bottom:10px}.sem select[data-w-sel]{width:auto}
+.sem .chamada{font:600 22px/1.3 "Inter Tight",Inter,sans-serif;max-width:46ch}
+.par{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr) auto;gap:8px 14px;align-items:center;max-width:820px}
+.par .tr{height:16px}.par i{display:block;height:100%;min-width:2px;background:var(--sol);border-radius:2px;print-color-adjust:exact}.par+.nota{margin-top:10px}
+.sem table{width:100%;border-collapse:collapse}.sem th{text-align:left;font-size:13px;color:var(--sub);font-weight:600;padding:0 14px 6px 0}
+.sem td{vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--linha)}.sem td:first-child{max-width:78ch}.sem tr{break-inside:avoid}
+.sem table:not(.tp) :is(td,th):first-child{width:96px}.sem :is(td,th):last-child{width:130px;padding-right:0}.sem .tp :is(td,th):nth-child(2){width:170px}
+.it{background:var(--painel);border-radius:4px;padding:12px;display:grid;gap:10px}.it input,.it textarea,.it select{background:var(--bg)}
+.cs{display:grid;gap:10px}.c2{grid-template-columns:minmax(0,1fr) 120px}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sem .salva{position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--linha)}
+@media(max-width:640px){.par{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:dense}.par .tr{grid-column:1/-1;height:10px}.par b{grid-column:2}.par>span:not(.tr){grid-column:1}.c3{grid-template-columns:1fr}
+.sem table,.sem tbody,.sem tr,.sem td{display:block;width:auto!important}.sem thead{display:none}.sem tr{border-top:1px solid var(--linha);padding:10px 0}.sem td{border:0;padding:2px 0}.sem td[data-r]::before{content:attr(data-r) ": ";color:var(--sub)}}
+@media print{:root{color-scheme:light}html,body{height:auto}body{display:block;overflow:visible;font-size:12px}body:has(#vs:not([hidden])) h1,nav,#resumo,.topo button,#status,.nao-imprime,#aviso{display:none!important}main{display:block}section{overflow:visible}.pag{padding:14px 0;max-width:none;gap:14px}.topo>.l{print-color-adjust:exact}.sem td{padding-block:6px}}
+
 /* outras abas */
 .pag{max-width:1180px;margin:0 auto;padding:22px 16px 60px;display:grid;gap:18px}
 .eq{border-top:1px solid var(--linha);padding:12px 0;display:grid;grid-template-columns:minmax(200px,1.5fr) 150px minmax(210px,1.4fr) minmax(150px,1fr) auto;gap:8px 18px;align-items:center}
@@ -182,7 +197,7 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
     <button id="subir" data-a="subir" class="borda" hidden></button><button id="excel" data-a="excel" class="borda so-pc" hidden>Baixar Excel</button><claude-comment></claude-comment><claude-share></claude-share><button id="entrar" data-a="entrar" class="borda" hidden>Entrar</button></div>
   <div id="resumo" class="num">&nbsp;</div>
   <nav role="tablist" aria-label="Partes do Gantt">
-    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="seq">Sequência</button><button role="tab" data-aba="equipes">Equipes</button>
+    <button role="tab" data-aba="gantt" aria-selected="true">Gantt</button><button role="tab" data-aba="seq">Sequência</button><button role="tab" data-aba="semana" hidden>Semana</button><button role="tab" data-aba="equipes">Equipes</button>
     <button role="tab" data-aba="premissas">Turno e prazos</button><button role="tab" data-aba="alteracoes">Alterações</button></nav>
 </header>
 <main id="main">
@@ -204,6 +219,7 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
   <section id="ve" hidden></section>
   <section id="vp" hidden></section>
   <section id="va" hidden></section>
+  <section id="vs" hidden></section>
   <aside id="det" hidden aria-label="Tarefa"></aside>
   <div id="carregando"><p>Abrindo o Gantt</p><progress id="prog" max="1" value="0"></progress></div>
 </main>
@@ -1416,10 +1432,92 @@ window.BANCO = {
     const passo = async () => { if (ocupado) return; ocupado = true; try { await buscar(); if (falhou) { falhou = false; estado(true); } } catch { if (!falhou) { falhou = true; estado(false); } } finally { ocupado = false; } };
     await passo(); setInterval(() => { if (!document.hidden) passo(); }, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) passo(); });
   },
+  // Semanas das reuniões: a leitura também exige login de editor.
+  semanas: () => comLogin('/rest/v1/gantt_semanas?select=inicio,dados&order=inicio.desc&limit=60'),
+  salvarSemana: (inicio, dados) => comLogin('/rest/v1/gantt_semanas?on_conflict=inicio', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ inicio, dados }]) }),
   // true: editor; false: sem login; lança 'unavailable' quando não há conexão
   async editor() { if (!ler()) return false; try { return await comLogin('/rest/v1/rpc/gantt_sou_editor', { method: 'POST', body: '{}' }) === true; } catch (e) { if (e.code === 'unavailable') throw e; return false; } },
   async entrar(email, senha) { guardar(deToken(await pedir('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: senha }) }))); if (!await this.editor()) { guardar(null); throw erro('nao-editor'); } },
   sair() { const s = ses; guardar(null); if (s) pedir('/auth/v1/logout?scope=local', { method: 'POST' }, s.a).catch(() => {}); }
+};
+}
+</script>
+<script>
+// Aba Semana: resumo para as reuniões. Só aparece para quem entrou com login de editor.
+// O conteúdo fica no banco (tabela gantt_semanas) e nunca neste repositório, que é público.
+{
+const $ = i => document.getElementById(i), V = $('vs'), ABA = document.querySelector('[data-aba=semana]');
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SIT = ['Em aberto', 'Em observação', 'Resolvida'];
+const br = d => d.slice(8) + '/' + d.slice(5, 7), mais = (d, n) => { const x = new Date(d + 'T00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const ano = d => d.slice(0, 4), periodo = d => br(d) + ' a ' + br(mais(d, 6)) + '/' + ano(mais(d, 6));
+const tercaDe = d => mais(d, -((new Date(d + 'T00:00Z').getUTCDay() + 5) % 7)); // a semana vai de terça a segunda
+const min = m => m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
+const novoItem = { fatos: () => ({ dia: '', nome: '', texto: '', sit: 'Em aberto' }), paradas: () => ({ nome: '', min: 0 }), pend: () => ({ nome: '', texto: '', quem: '', prazo: '' }) };
+
+let on = false, semanas = new Map(), atual = null, rasc = null, erro = '', expirou = () => {}; // rasc: { inicio, d } em edição
+
+async function carregar() {
+  try {
+    const l = await window.BANCO.semanas(); if (!on) return;
+    semanas = new Map(l.map(x => [x.inicio, x.dados])); erro = ''; if (rasc) atual = rasc.inicio; else if (!semanas.has(atual)) atual = [...semanas.keys()].sort().at(-1) || null;
+  } catch (e) { if (!on) return; if (e.code === 'sem-login') return expirou(); erro = 'Não foi possível abrir a semana agora.'; }
+  mostrar();
+}
+function mostrar() { V.innerHTML = !on ? '' : `<div class="pag sem">${rasc ? editar(rasc.d) : atual ? ver(semanas.get(atual)) : vazia()}</div>`; }
+const vazia = () => erro ? `<p class="verm">${h(erro)}</p><div class="l"><button class="borda" data-w="recarregar">Tentar de novo</button></div>` : '<p>Nenhuma semana registrada ainda.</p><div class="l"><button class="cheio" data-w="nova">Criar a semana</button></div>';
+
+function ver(d) {
+  const p = (d.paradas || []).filter(x => x.min > 0).sort((a, b) => b.min - a.min), tot = p.reduce((s, x) => s + x.min, 0), ls = [...semanas.keys()].sort().reverse();
+  return `<div class="l nao-imprime">${ls.length > 1 ? `<select data-w-sel aria-label="Escolher a semana">${ls.map(k => `<option value="${k}" ${k === atual ? 'selected' : ''}>${periodo(k)}</option>`).join('')}</select>` : ''}<span class="vao"></span><button data-w="nova">Nova semana</button><button class="borda" data-w="editar">Editar</button><button class="cheio" data-w="imprimir">Imprimir</button></div>
+  <div><h2>Semana de ${periodo(atual)}</h2>${d.nota ? `<p class="sub" style="margin-top:8px">${h(d.nota)}</p>` : ''}</div>
+  ${d.destaque ? `<p class="chamada">${h(d.destaque)}</p>` : ''}
+  ${tot ? `<div><h3>Linha parada: pelo menos ${min(tot)}${d.falhas ? `, em ${d.falhas} falhas registradas` : ''}</h3><div class="par">${p.map(x => `<span>${h(x.nome)}</span><span class="tr"><i style="width:${x.min / p[0].min * 100}%"></i></span><b class="num">${min(x.min)}</b>`).join('')}</div>${d.notaParada ? `<p class="nota">${h(d.notaParada)}</p>` : ''}</div>` : ''}
+  ${(d.fatos || []).length ? `<div><h3>O que aconteceu</h3><table><thead><tr><th>Dia</th><th>Ocorrência</th><th>Situação</th></tr></thead><tbody>${d.fatos.map(f => `<tr><td class="num">${h(f.dia)}</td><td><b>${h(f.nome)}</b><br>${h(f.texto)}</td><td class="${f.sit === 'Em aberto' ? 'verm' : ''}">${h(f.sit)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${(d.pend || []).length ? `<div><h3>Para resolver</h3><table class="tp"><thead><tr><th>Pendência</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${d.pend.map(f => `<tr><td><b>${h(f.nome)}</b><br>${h(f.texto)}</td><td data-r="Responsável">${h(f.quem) || '<span class="sub">A definir</span>'}</td><td data-r="Prazo" class="num">${h(f.prazo) || '<span class="sub">A definir</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+
+const cx = (rot, attr, v, tipo) => `<label class="c">${rot}${tipo === 'area' ? `<textarea ${attr} rows="2">${h(v)}</textarea>` : `<input ${attr} ${tipo === 'num' ? 'type="number" min="0" max="10080"' : ''} value="${h(v)}">`}</label>`;
+const lista = (d, k, tit, campos) => `<div class="bloco"><h3>${tit}</h3>${(d[k] || []).map((x, i) => `<div class="it" data-l="${k}" data-i="${i}">${campos(x)}<div class="l"><button data-w="sobe" ${i ? '' : 'disabled'}>Subir</button><button data-w="tirar">Retirar</button></div></div>`).join('')}<div class="l"><button class="borda" data-w="mais" data-l="${k}">Adicionar</button></div></div>`;
+const editar = d => `<h2>Editar a semana de ${periodo(rasc.inicio)}</h2>
+  ${cx('Frase principal', 'data-c="destaque"', d.destaque, 'area')}${cx('Observação sobre os dados', 'data-c="nota"', d.nota, 'area')}
+  ${cx('Quantidade de falhas', 'data-c="falhas"', d.falhas, 'num')}
+  ${lista(d, 'paradas', 'Linha parada por motivo', x => `<div class="cs c2">${cx('Motivo', 'data-c="nome"', x.nome)}${cx('Minutos', 'data-c="min"', x.min, 'num')}</div>`)}
+  ${cx('Observação sobre o tempo parado', 'data-c="notaParada"', d.notaParada, 'area')}
+  ${lista(d, 'fatos', 'O que aconteceu', x => `<div class="cs c3">${cx('Dia', 'data-c="dia"', x.dia)}${cx('Ocorrência', 'data-c="nome"', x.nome)}<label class="c">Situação<select data-c="sit">${SIT.map(s => `<option ${s === x.sit ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>${cx('Descrição', 'data-c="texto"', x.texto, 'area')}`)}
+  ${lista(d, 'pend', 'Para resolver', x => `<div class="cs c3">${cx('Pendência', 'data-c="nome"', x.nome)}${cx('Responsável', 'data-c="quem"', x.quem)}${cx('Prazo', 'data-c="prazo"', x.prazo)}</div>${cx('Descrição', 'data-c="texto"', x.texto, 'area')}`)}
+  <p class="verm" id="w-erro" role="alert" hidden></p><div class="l salva"><button class="cheio" data-w="salvar">Salvar semana</button><button data-w="cancelar">Cancelar</button></div>`;
+
+const copia = x => JSON.parse(JSON.stringify(x));
+const refaz = () => { const t = V.scrollTop; mostrar(); V.scrollTop = t; };
+const acoes = {
+  recarregar: carregar, imprimir: () => window.print(),
+  editar() { rasc = { inicio: atual, d: copia(semanas.get(atual)) }; mostrar(); V.scrollTop = 0; },
+  nova() { // continua da última: o que ficou para resolver passa para a semana nova
+    const u = [...semanas.keys()].sort().at(-1), hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    rasc = { inicio: u ? mais(u, 7) : tercaDe(hoje), d: { destaque: '', nota: '', falhas: '', paradas: [], notaParada: '', fatos: [novoItem.fatos()], pend: u ? copia(semanas.get(u).pend || []) : [] } }; mostrar(); V.scrollTop = 0;
+  },
+  mais(b) { (rasc.d[b.dataset.l] ||= []).push(novoItem[b.dataset.l]()); refaz(); [...V.querySelectorAll(`.it[data-l=${b.dataset.l}]`)].at(-1)?.querySelector('input')?.focus(); },
+  tirar(b) { const x = b.closest('.it'); rasc.d[x.dataset.l].splice(+x.dataset.i, 1); refaz(); },
+  sobe(b) { const x = b.closest('.it'), l = rasc.d[x.dataset.l], i = +x.dataset.i; [l[i - 1], l[i]] = [l[i], l[i - 1]]; refaz(); },
+  cancelar() { rasc = null; mostrar(); V.scrollTop = 0; },
+  async salvar(b) {
+    const { inicio, d } = rasc, s = copia(d); for (const k of ['paradas', 'fatos', 'pend']) s[k] = (s[k] || []).filter(x => x.nome.trim() || x.texto?.trim()); b.disabled = true;
+    try { await window.BANCO.salvarSemana(inicio, s); semanas.set(inicio, s); rasc = null; atual = inicio; mostrar(); V.scrollTop = 0; }
+    catch (e) { if (e.code === 'sem-login') return expirou(); b.disabled = false; const p = $('w-erro'); if (p) { p.hidden = false; p.textContent = 'A semana não foi salva. Confira a conexão e tente de novo.'; } }
+  }
+};
+V.addEventListener('click', ev => { const b = ev.target.closest('[data-w]'); if (b && !b.disabled) acoes[b.dataset.w](b); });
+V.addEventListener('change', ev => { if ('wSel' in ev.target.dataset) { atual = ev.target.value; mostrar(); } });
+V.addEventListener('input', ev => {
+  const c = ev.target.dataset.c; if (!c || !rasc) return; const x = ev.target.closest('.it'), o = x ? rasc.d[x.dataset.l][+x.dataset.i] : rasc.d;
+  o[c] = ev.target.type === 'number' ? Math.max(0, Math.round(+ev.target.value) || 0) : ev.target.value;
+});
+
+window.SEMANA = {
+  // Sem login a aba some e o conteúdo sai da memória. O rascunho fica para o caso de o login vencer no meio da edição.
+  modo(e, aoExpirar) { expirou = aoExpirar; ABA.hidden = !e; if (e === on) return; on = e; if (e) { V.innerHTML = '<div class="pag"><p>Abrindo a semana</p></div>'; carregar(); } else { semanas = new Map(); atual = null; erro = ''; mostrar(); } },
+  esquecer() { rasc = null; }
 };
 }
 </script>
@@ -1564,6 +1662,7 @@ function conexao(ok) { if (ok) { parado(); if (!edita) acesso(); } else status(p
 function modo(e) {
   edita = e; document.body.classList.toggle('consulta', !e); $('entrar').textContent = e ? 'Sair' : 'Entrar'; const n = e ? daqui().length : 0; $('subir').hidden = !n; $('subir').textContent = 'Enviar ' + pl(n, 'alteração deste aparelho', 'alterações deste aparelho');
   if (!e) { ui.marca = ui.nova = null; feito.length = refeito.length = 0; } botoes(); painel(); travar(); alt = -1; rolar();
+  window.SEMANA?.modo(e, saiu); if (!e && ui.aba === 'semana') aba('gantt');
 }
 async function acesso() { try { modo(await db.editor()); if (pronto) parado(); } catch { modo(false); } }
 function saiu() { modo(false); status('O login venceu. Entre de novo para salvar.', true); }
@@ -1574,7 +1673,7 @@ if (window.BANCO) {
   $('login').addEventListener('close', () => { $('l-senha').value = ''; $('l-erro').hidden = true; });
   $('f-login').addEventListener('submit', async ev => {
     ev.preventDefault(); const b = $('l-ok'), er = $('l-erro'); b.disabled = true; er.hidden = true;
-    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar aparece para todo mundo.'); }
+    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar no Gantt aparece para todo mundo.'); }
     catch (e) { er.textContent = e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : e.code === 'nao-editor' ? 'Esse login existe, mas não tem permissão para editar.' : /confirm/i.test(e.message) ? 'Falta confirmar o e-mail desse usuário no Supabase.' : 'E-mail ou senha não conferem.'; er.hidden = false; }
     b.disabled = false;
   });
@@ -1809,7 +1908,7 @@ function acharPred() {
 
 // ---------- outras abas ----------
 function aba(a) {
-  const topo = ui.topo[a], g = grade(a); ui.aba = a; $('vg').classList.toggle('seq', a === 'seq'); $('cab1').textContent = a === 'seq' ? 'Nº' : 'EDT'; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = !g; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes';
+  const topo = ui.topo[a], g = grade(a); ui.aba = a; $('vg').classList.toggle('seq', a === 'seq'); $('cab1').textContent = a === 'seq' ? 'Nº' : 'EDT'; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = !g; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes'; $('vs').hidden = a !== 'semana';
   if (!g) ui.sel = ui.nova = null; if (a === 'seq') ui.marca = ui.nova = null; painel(); desenhar();
   if (g) { $('rolo').scrollTop = topo || 0; if (a === 'seq' && topo == null && V[1]) levarTempo(V[1].s); rolar(); }
 }
@@ -1893,7 +1992,7 @@ const semBase = t => { for (const e of t.equipe || []) if (!e.fixo) delete e.w; 
 function novaTarefa(extra) { const s = ui.sel && T.get(ui.sel); ui.nova = { nome: '', area: s?.area || ui.f.area || 'patio', disc: s?.disc || ui.f.disc || 'M', resp: s?.resp || ui.f.resp || '', dur: '4h', p: s?.equipe?.[0]?.p || ui.f.equipe || '', n: 2, modelo: '', ...extra }; ui.sel = null; painel(); alt = -1; rolar(); $('n-nome').focus(); }
 
 const A = {
-  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
+  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); window.SEMANA?.esquecer(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
   nova: () => novaTarefa(), criar, fechar: () => { ui.sel = ui.nova = null; ui.foco = null; painel(); },
   filtros: () => { ui.filtros = !ui.filtros; filtros(); botoes(); medir(); }, limpar: () => { ui.f = {}; ui.busca = $('busca').value = ''; filtros(); desenhar(); },
   'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); },

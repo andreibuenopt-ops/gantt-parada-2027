@@ -44,6 +44,9 @@ window.BANCO = {
     const passo = async () => { if (ocupado) return; ocupado = true; try { await buscar(); if (falhou) { falhou = false; estado(true); } } catch { if (!falhou) { falhou = true; estado(false); } } finally { ocupado = false; } };
     await passo(); setInterval(() => { if (!document.hidden) passo(); }, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) passo(); });
   },
+  // Semanas das reuniões: a leitura também exige login de editor.
+  semanas: () => comLogin('/rest/v1/gantt_semanas?select=inicio,dados&order=inicio.desc&limit=60'),
+  salvarSemana: (inicio, dados) => comLogin('/rest/v1/gantt_semanas?on_conflict=inicio', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ inicio, dados }]) }),
   // true: editor; false: sem login; lança 'unavailable' quando não há conexão
   async editor() { if (!ler()) return false; try { return await comLogin('/rest/v1/rpc/gantt_sou_editor', { method: 'POST', body: '{}' }) === true; } catch (e) { if (e.code === 'unavailable') throw e; return false; } },
   async entrar(email, senha) { guardar(deToken(await pedir('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: senha }) }))); if (!await this.editor()) { guardar(null); throw erro('nao-editor'); } },

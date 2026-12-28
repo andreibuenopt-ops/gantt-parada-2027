@@ -138,6 +138,7 @@ function conexao(ok) { if (ok) { parado(); if (!edita) acesso(); } else status(p
 function modo(e) {
   edita = e; document.body.classList.toggle('consulta', !e); $('entrar').textContent = e ? 'Sair' : 'Entrar'; const n = e ? daqui().length : 0; $('subir').hidden = !n; $('subir').textContent = 'Enviar ' + pl(n, 'alteração deste aparelho', 'alterações deste aparelho');
   if (!e) { ui.marca = ui.nova = null; feito.length = refeito.length = 0; } botoes(); painel(); travar(); alt = -1; rolar();
+  window.SEMANA?.modo(e, saiu); if (!e && ui.aba === 'semana') aba('gantt');
 }
 async function acesso() { try { modo(await db.editor()); if (pronto) parado(); } catch { modo(false); } }
 function saiu() { modo(false); status('O login venceu. Entre de novo para salvar.', true); }
@@ -148,7 +149,7 @@ if (window.BANCO) {
   $('login').addEventListener('close', () => { $('l-senha').value = ''; $('l-erro').hidden = true; });
   $('f-login').addEventListener('submit', async ev => {
     ev.preventDefault(); const b = $('l-ok'), er = $('l-erro'); b.disabled = true; er.hidden = true;
-    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar aparece para todo mundo.'); }
+    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar no Gantt aparece para todo mundo.'); }
     catch (e) { er.textContent = e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : e.code === 'nao-editor' ? 'Esse login existe, mas não tem permissão para editar.' : /confirm/i.test(e.message) ? 'Falta confirmar o e-mail desse usuário no Supabase.' : 'E-mail ou senha não conferem.'; er.hidden = false; }
     b.disabled = false;
   });
@@ -383,7 +384,7 @@ function acharPred() {
 
 // ---------- outras abas ----------
 function aba(a) {
-  const topo = ui.topo[a], g = grade(a); ui.aba = a; $('vg').classList.toggle('seq', a === 'seq'); $('cab1').textContent = a === 'seq' ? 'Nº' : 'EDT'; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = !g; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes';
+  const topo = ui.topo[a], g = grade(a); ui.aba = a; $('vg').classList.toggle('seq', a === 'seq'); $('cab1').textContent = a === 'seq' ? 'Nº' : 'EDT'; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === a)); $('vg').hidden = !g; $('ve').hidden = a !== 'equipes'; $('vp').hidden = a !== 'premissas'; $('va').hidden = a !== 'alteracoes'; $('vs').hidden = a !== 'semana';
   if (!g) ui.sel = ui.nova = null; if (a === 'seq') ui.marca = ui.nova = null; painel(); desenhar();
   if (g) { $('rolo').scrollTop = topo || 0; if (a === 'seq' && topo == null && V[1]) levarTempo(V[1].s); rolar(); }
 }
@@ -467,7 +468,7 @@ const semBase = t => { for (const e of t.equipe || []) if (!e.fixo) delete e.w; 
 function novaTarefa(extra) { const s = ui.sel && T.get(ui.sel); ui.nova = { nome: '', area: s?.area || ui.f.area || 'patio', disc: s?.disc || ui.f.disc || 'M', resp: s?.resp || ui.f.resp || '', dur: '4h', p: s?.equipe?.[0]?.p || ui.f.equipe || '', n: 2, modelo: '', ...extra }; ui.sel = null; painel(); alt = -1; rolar(); $('n-nome').focus(); }
 
 const A = {
-  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
+  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); window.SEMANA?.esquecer(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
   nova: () => novaTarefa(), criar, fechar: () => { ui.sel = ui.nova = null; ui.foco = null; painel(); },
   filtros: () => { ui.filtros = !ui.filtros; filtros(); botoes(); medir(); }, limpar: () => { ui.f = {}; ui.busca = $('busca').value = ''; filtros(); desenhar(); },
   'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); },
