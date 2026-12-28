@@ -1,5 +1,6 @@
 -- Prepara o banco do Gantt da parada 2027.
 -- Antes de rodar: crie o seu usuário em Authentication > Users > Add user.
+-- A página pede só o código: o e-mail do usuário precisa ser <código>@gantt.invalid, por exemplo 1234@gantt.invalid.
 -- Leitura do Gantt: qualquer pessoa com o link. Leitura das semanas: só editor. Alteração: só quem está em privado.editores.
 -- Pode rodar de novo sem perder dados.
 

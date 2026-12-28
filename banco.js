@@ -49,7 +49,9 @@ window.BANCO = {
   salvarSemana: (inicio, dados) => comLogin('/rest/v1/gantt_semanas?on_conflict=inicio', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ inicio, dados }]) }),
   // true: editor; false: sem login; lança 'unavailable' quando não há conexão
   async editor() { if (!ler()) return false; try { return await comLogin('/rest/v1/rpc/gantt_sou_editor', { method: 'POST', body: '{}' }) === true; } catch (e) { if (e.code === 'unavailable') throw e; return false; } },
-  async entrar(email, senha) { guardar(deToken(await pedir('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password: senha }) }))); if (!await this.editor()) { guardar(null); throw erro('nao-editor'); } },
+  // O Supabase identifica por e-mail; aqui a pessoa usa só o código, e o endereço interno não recebe mensagens.
+  async entrar(codigo, senha) { guardar(deToken(await pedir('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: codigo + '@gantt.invalid', password: senha }) }))); if (!await this.editor()) { guardar(null); throw erro('nao-editor'); } },
+  trocarSenha: nova => comLogin('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: nova }) }),
   sair() { const s = ses; guardar(null); if (s) pedir('/auth/v1/logout?scope=local', { method: 'POST' }, s.a).catch(() => {}); }
 };
 }

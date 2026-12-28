@@ -136,7 +136,7 @@ const LOCAL = 'gantt-parada-2027', daqui = () => { try { return JSON.parse(local
 const parado = () => { if (!pend.size && !indo.size) status(edita ? 'Tudo salvo' : 'Só consulta'); };
 function conexao(ok) { if (ok) { parado(); if (!edita) acesso(); } else status(pronto ? 'Sem conexão. Tentando de novo.' : 'Sem conexão com o banco. Mostrando a versão base.', true); }
 function modo(e) {
-  edita = e; document.body.classList.toggle('consulta', !e); $('entrar').textContent = e ? 'Sair' : 'Entrar'; const n = e ? daqui().length : 0; $('subir').hidden = !n; $('subir').textContent = 'Enviar ' + pl(n, 'alteração deste aparelho', 'alterações deste aparelho');
+  edita = e; document.body.classList.toggle('consulta', !e); $('entrar').textContent = e ? 'Sair' : 'Entrar'; $('senha').hidden = !e; const n = e ? daqui().length : 0; $('subir').hidden = !n; $('subir').textContent = 'Enviar ' + pl(n, 'alteração deste aparelho', 'alterações deste aparelho');
   if (!e) { ui.marca = ui.nova = null; feito.length = refeito.length = 0; } botoes(); painel(); travar(); alt = -1; rolar();
   window.SEMANA?.modo(e, saiu); if (!e && ui.aba === 'semana') aba('gantt');
 }
@@ -149,8 +149,16 @@ if (window.BANCO) {
   $('login').addEventListener('close', () => { $('l-senha').value = ''; $('l-erro').hidden = true; });
   $('f-login').addEventListener('submit', async ev => {
     ev.preventDefault(); const b = $('l-ok'), er = $('l-erro'); b.disabled = true; er.hidden = true;
-    try { await db.entrar($('l-email').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar no Gantt aparece para todo mundo.'); }
-    catch (e) { er.textContent = e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : e.code === 'nao-editor' ? 'Esse login existe, mas não tem permissão para editar.' : /confirm/i.test(e.message) ? 'Falta confirmar o e-mail desse usuário no Supabase.' : 'E-mail ou senha não conferem.'; er.hidden = false; }
+    try { await db.entrar($('l-codigo').value.trim(), $('l-senha').value); $('login').close(); modo(true); erroSalvar = false; if (pend.size) escoar(); else parado(); avisar('Agora o que você mudar no Gantt aparece para todo mundo.'); }
+    catch (e) { er.textContent = e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : e.code === 'nao-editor' ? 'Esse login existe, mas não tem permissão para editar.' : 'Código ou senha não conferem.'; er.hidden = false; }
+    b.disabled = false;
+  });
+  $('troca').addEventListener('close', () => { $('t-nova').value = $('t-rep').value = ''; $('t-erro').hidden = true; });
+  $('f-troca').addEventListener('submit', async ev => {
+    ev.preventDefault(); const b = $('t-ok'), er = $('t-erro'), falha = m => { er.textContent = m; er.hidden = false; }; er.hidden = true;
+    if ($('t-nova').value !== $('t-rep').value) return falha('As duas senhas estão diferentes.'); b.disabled = true;
+    try { await db.trocarSenha($('t-nova').value); $('troca').close(); avisar('Senha trocada.'); }
+    catch (e) { if (e.code === 'sem-login') { $('troca').close(); saiu(); } else falha(e.code === 'unavailable' ? 'Sem conexão com o banco. Tente de novo.' : /different|same/i.test(e.message) ? 'A senha nova precisa ser diferente da atual.' : 'O banco não aceitou essa senha. Tente uma mais longa, com letras e números.'); }
     b.disabled = false;
   });
 }
@@ -468,7 +476,7 @@ const semBase = t => { for (const e of t.equipe || []) if (!e.fixo) delete e.w; 
 function novaTarefa(extra) { const s = ui.sel && T.get(ui.sel); ui.nova = { nome: '', area: s?.area || ui.f.area || 'patio', disc: s?.disc || ui.f.disc || 'M', resp: s?.resp || ui.f.resp || '', dur: '4h', p: s?.equipe?.[0]?.p || ui.f.equipe || '', n: 2, modelo: '', ...extra }; ui.sel = null; painel(); alt = -1; rolar(); $('n-nome').focus(); }
 
 const A = {
-  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); window.SEMANA?.esquecer(); modo(false); parado(); }, 'login-nao': () => $('login').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
+  desfazer: () => andar(feito, refeito, 1), refazer: () => andar(refeito, feito, 2), excel, entrar: () => { if (!db) return; if (!edita) return $('login').showModal(); if (pend.size || indo.size) return avisar('Ainda há alteração sendo salva. Espere um instante.'); db.sair(); window.SEMANA?.esquecer(); modo(false); parado(); }, 'login-nao': () => $('login').close(), senha: () => $('troca').showModal(), 'troca-nao': () => $('troca').close(), subir: () => { const l = daqui(); if (!l.length || !gravar(l, 'Alterações deste aparelho enviadas.') && !pronto) return; try { localStorage.removeItem(LOCAL); } catch {} $('subir').hidden = true; }, resalvar: () => { erroSalvar = false; escoar(); },
   nova: () => novaTarefa(), criar, fechar: () => { ui.sel = ui.nova = null; ui.foco = null; painel(); },
   filtros: () => { ui.filtros = !ui.filtros; filtros(); botoes(); medir(); }, limpar: () => { ui.f = {}; ui.busca = $('busca').value = ''; filtros(); desenhar(); },
   'so-atrasa': () => { ui.f = { sit: 'atrasa' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); }, 'so-aviso': () => { ui.f = { sit: 'aviso' }; ui.filtros = true; ui.topo = {}; filtros(); aba(grade(ui.aba) ? ui.aba : 'gantt'); },
