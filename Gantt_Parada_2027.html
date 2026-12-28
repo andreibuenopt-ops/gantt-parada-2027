@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Gantt da parada 2027</title>
+<script>
+// O navegador guarda a página por alguns minutos. Se já existe versão mais nova no ar, abre a nova antes de a pessoa começar.
+window.GANTT_VERSAO = "322754255a";
+if (/^http/.test(location.protocol)) fetch("versao.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+  const u = new URL(location.href); if (j && j.versao !== GANTT_VERSAO && u.searchParams.get("v") !== j.versao) { u.searchParams.set("v", j.versao); location.replace(u); }
+}).catch(() => {});
+</script>
 <meta name="claude:search" content="Gantt editável da parada anual 2027 do MDF 02, no estilo do MS Project. Lista tarefas e subtarefas com responsável, equipe, duração, datas e predecessoras, e permite adicionar, editar e retirar cada item. As datas e a fila das equipes são recalculadas na hora. Nas cores e com a logo da Guararapes: mecânica em Terra, elétrica em Sol, produção em Pólen com borda Natureza e vermelho para o que passa do prazo. Também chamado de cronograma ou planejamento da parada.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2086,7 +2093,7 @@ let larg = 0; new ResizeObserver(() => { const w = $('main').clientWidth; if (R 
 
 // ---------- abertura ----------
 async function baixarJson(u, soma) { const e = $('dados-' + u.split('.')[0]); if (e) return JSON.parse(e.textContent); // versão em arquivo único
-  const r = await fetch(u); if (!r.ok) throw new Error(u); const l = r.body.getReader(), p = []; for (;;) { const { done, value } = await l.read(); if (done) break; p.push(value); soma(value.length); } return JSON.parse(await new Blob(p).text()); }
+  const r = await fetch(u + (window.GANTT_VERSAO ? '?v=' + GANTT_VERSAO : '')); if (!r.ok) throw new Error(u); const l = r.body.getReader(), p = []; for (;;) { const { done, value } = await l.read(); if (done) break; p.push(value); soma(value.length); } return JSON.parse(await new Blob(p).text()); }
 async function iniciar(est) {
   try {
     let n = 0; const TOTAL = 565000, soma = k => { n += k; $('prog').value = Math.min(1, n / TOTAL); }; const [t, b] = await Promise.all([baixarJson('tarefas.json', soma), baixarJson('base.json', soma)]);

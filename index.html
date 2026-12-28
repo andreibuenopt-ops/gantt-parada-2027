@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Gantt da parada 2027</title>
+<script>
+// O navegador guarda a página por alguns minutos. Se já existe versão mais nova no ar, abre a nova antes de a pessoa começar.
+window.GANTT_VERSAO = "322754255a";
+if (/^http/.test(location.protocol)) fetch("versao.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+  const u = new URL(location.href); if (j && j.versao !== GANTT_VERSAO && u.searchParams.get("v") !== j.versao) { u.searchParams.set("v", j.versao); location.replace(u); }
+}).catch(() => {});
+</script>
 <meta name="claude:search" content="Gantt editável da parada anual 2027 do MDF 02, no estilo do MS Project. Lista tarefas e subtarefas com responsável, equipe, duração, datas e predecessoras, e permite adicionar, editar e retirar cada item. As datas e a fila das equipes são recalculadas na hora. Nas cores e com a logo da Guararapes: mecânica em Terra, elétrica em Sol, produção em Pólen com borda Natureza e vermelho para o que passa do prazo. Também chamado de cronograma ou planejamento da parada.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -231,10 +238,10 @@ h1{font-size:16px}#desf:disabled{display:none}#status{font-size:13px;padding-inl
   <label class="c">Senha nova<input id="t-nova" type="password" autocomplete="new-password" minlength="8" required><small>Pelo menos 8 caracteres</small></label><label class="c">Repita a senha nova<input id="t-rep" type="password" autocomplete="new-password" required></label>
   <p class="verm" id="t-erro" role="alert" hidden></p><div class="l"><button class="cheio" id="t-ok">Trocar senha</button><button type="button" data-a="troca-nao">Cancelar</button></div></form></dialog>
 <datalist id="dl-resp"></datalist>
-<script src="motor.js"></script>
+<script src="motor.js?v=322754255a"></script>
 <script>window.GANTT_BANCO = { url: "https://zoxecdqpifozxsnchkcp.supabase.co", chave: "sb_publishable_9MCobYqyoc_AwDmJG9p5-g_06kapnhT" };</script>
-<script src="banco.js"></script>
-<script src="semana.js"></script>
-<script src="app.js"></script>
+<script src="banco.js?v=322754255a"></script>
+<script src="semana.js?v=322754255a"></script>
+<script src="app.js?v=322754255a"></script>
 </body>
 </html>

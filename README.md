@@ -17,4 +17,4 @@ O banco fica no Supabase. `supabase/preparar_banco.sql` cria a tabela e as regra
 - `Gantt_Parada_2027.html`: página completa em um arquivo só.
 - `index.html`, `app.js`, `motor.js`: código da página e do cálculo de datas.
 - `tarefas.json`, `base.json`: tarefas (com as etapas dos formulários da mecânica em 127 delas), equipes, prazos e modelos de subtarefas.
-- `gerar_arquivo_unico.py`: gera de novo o arquivo único depois de mudar o código ou os dados.
+- `gerar_arquivo_unico.py`: rode depois de mudar o código ou os dados e antes de publicar. Marca a versão, para o celular não ficar com arquivo antigo, e gera de novo o arquivo único.

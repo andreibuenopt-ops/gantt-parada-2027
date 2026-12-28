@@ -557,7 +557,7 @@ let larg = 0; new ResizeObserver(() => { const w = $('main').clientWidth; if (R 
 
 // ---------- abertura ----------
 async function baixarJson(u, soma) { const e = $('dados-' + u.split('.')[0]); if (e) return JSON.parse(e.textContent); // versão em arquivo único
-  const r = await fetch(u); if (!r.ok) throw new Error(u); const l = r.body.getReader(), p = []; for (;;) { const { done, value } = await l.read(); if (done) break; p.push(value); soma(value.length); } return JSON.parse(await new Blob(p).text()); }
+  const r = await fetch(u + (window.GANTT_VERSAO ? '?v=' + GANTT_VERSAO : '')); if (!r.ok) throw new Error(u); const l = r.body.getReader(), p = []; for (;;) { const { done, value } = await l.read(); if (done) break; p.push(value); soma(value.length); } return JSON.parse(await new Blob(p).text()); }
 async function iniciar(est) {
   try {
     let n = 0; const TOTAL = 565000, soma = k => { n += k; $('prog').value = Math.min(1, n / TOTAL); }; const [t, b] = await Promise.all([baixarJson('tarefas.json', soma), baixarJson('base.json', soma)]);
